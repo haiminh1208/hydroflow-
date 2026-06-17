@@ -1,0 +1,1257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0" name="viewport"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="default"/>
+<meta name="theme-color" content="#f7f9fb"/>
+<title>HydroFlow</title>
+
+<!-- PWA manifest (inline) -->
+<script>
+(function(){
+  // Inject manifest as blob so no extra file needed
+  const manifest = {
+    name: 'HydroFlow',
+    short_name: 'HydroFlow',
+    description: 'Daily water intake tracker',
+    start_url: './?source=pwa',
+    display: 'standalone',
+    background_color: '#f7f9fb',
+    theme_color: '#006782',
+    orientation: 'portrait',
+    icons: [
+      { src: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="40" fill="%23006782"/><text y="130" x="96" text-anchor="middle" font-size="120" font-family="sans-serif">💧</text></svg>', sizes: '192x192', type: 'image/svg+xml' },
+    ]
+  };
+  const blob = new Blob([JSON.stringify(manifest)], {type:'application/json'});
+  const url  = URL.createObjectURL(blob);
+  const link = document.createElement('link');
+  link.rel = 'manifest'; link.href = url;
+  document.currentScript.parentNode.insertBefore(link, document.currentScript);
+})();
+</script>
+
+<!-- Apple PWA tags -->
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="default"/>
+<meta name="apple-mobile-web-app-title" content="HydroFlow"/>
+<link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'><rect width='180' height='180' rx='40' fill='%23006782'/><text y='125' x='90' text-anchor='middle' font-size='110' font-family='sans-serif'>💧</text></svg>"/>
+
+<!-- Service Worker registration -->
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+</script>
+
+<script>
+(function(){
+  const t = localStorage.getItem('hf_theme_v1') || 'system';
+  const dark = t === 'dark' || (t === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  if (dark) document.documentElement.classList.add('dark');
+})();
+</script>
+<script src="https://cdn.tailwindcss.com?plugins=forms"></script>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<script id="tw-cfg">
+tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'surface':'#f7f9fb','surface-dim':'#d8dadc','surface-container-lowest':'#ffffff',
+        'surface-container-low':'#f2f4f6','surface-container':'#eceef0',
+        'surface-container-high':'#e6e8ea','surface-container-highest':'#e0e3e5',
+        'on-surface':'#191c1e','on-surface-variant':'#3c494e','inverse-surface':'#2d3133',
+        'inverse-on-surface':'#eff1f3','outline':'#6c797f','outline-variant':'#bbc8d0',
+        'primary':'#006782','on-primary':'#ffffff','primary-container':'#00ccff',
+        'on-primary-container':'#005369','inverse-primary':'#5ed4ff',
+        'primary-fixed':'#bbe9ff','primary-fixed-dim':'#5ed4ff',
+        'on-primary-fixed':'#001f29','on-primary-fixed-variant':'#004d63',
+        'secondary':'#3a5f94','on-secondary':'#ffffff','secondary-container':'#9fc2fe',
+        'on-secondary-container':'#294f83','secondary-fixed':'#d5e3ff',
+        'secondary-fixed-dim':'#a7c8ff','on-secondary-fixed':'#001b3c',
+        'on-secondary-fixed-variant':'#1f477b','tertiary':'#4d6265','on-tertiary':'#ffffff',
+        'tertiary-container':'#aac0c3','on-tertiary-container':'#3a4f52',
+        'tertiary-fixed':'#d0e7ea','tertiary-fixed-dim':'#b4cbce',
+        'on-tertiary-fixed':'#091f21','on-tertiary-fixed-variant':'#364a4d',
+        'error':'#ba1a1a','on-error':'#ffffff','error-container':'#ffdad6',
+        'on-error-container':'#93000a','background':'#f7f9fb','on-background':'#191c1e',
+        'surface-variant':'#e0e3e5','surface-tint':'#006782',
+      },
+      borderRadius:{'sm':'0.25rem','DEFAULT':'0.5rem','md':'0.75rem','lg':'1rem','xl':'1.5rem','full':'9999px'},
+      fontFamily:{'jakarta':['Plus Jakarta Sans','sans-serif']},
+    }
+  }
+}
+</script>
+<style>
+*{box-sizing:border-box;}
+body{font-family:'Plus Jakarta Sans',sans-serif;-webkit-tap-highlight-color:transparent;background:#f7f9fb;transition:background .3s,color .3s;}
+.material-symbols-outlined{font-variation-settings:'FILL' 0,'wght' 400,'GRAD' 0,'opsz' 24;}
+.ms-filled{font-variation-settings:'FILL' 1,'wght' 400,'GRAD' 0,'opsz' 24;}
+.glass-card{background:rgba(255,255,255,0.72);backdrop-filter:blur(12px);border:1px solid rgba(187,200,208,0.45);transition:background .3s,border .3s;}
+#three-container canvas{display:block;width:100%!important;height:100%!important;}
+.log-badge{font-size:10px;font-weight:600;letter-spacing:.05em;padding:1px 7px;border-radius:999px;}
+.page{display:none;}.page.active{display:block;}
+.nav-active{background:#bbe9ff;color:#005369;border-radius:999px;}
+.nav-inactive{color:#3c494e;}
+input[type=number]::-webkit-inner-spin-button{opacity:1;}
+::-webkit-scrollbar{width:4px;}::-webkit-scrollbar-thumb{background:#bbc8d0;border-radius:4px;}
+.tip-card{background:linear-gradient(135deg,rgba(0,103,130,.06) 0%,rgba(0,204,255,.08) 100%);border:1px solid rgba(0,103,130,.10);}
+.qa-btn{position:relative;overflow:hidden;transition:transform .15s,opacity .2s;}
+.qa-btn:not(.on-cooldown):active{transform:scale(.9);}
+.qa-btn.on-cooldown{opacity:.55;cursor:not-allowed;}
+.qa-btn.on-cooldown:active{transform:none;}
+.cd-ring{position:absolute;inset:0;pointer-events:none;}
+.cd-ring svg{position:absolute;inset:0;width:100%;height:100%;}
+.cd-ring circle{transition:stroke-dashoffset .9s linear;transform-origin:center;transform:rotate(-90deg);}
+.cd-label{position:absolute;bottom:6px;left:0;right:0;text-align:center;font-size:10px;font-weight:700;letter-spacing:.04em;color:#006782;pointer-events:none;}
+#cd-banner{transition:all .3s;max-height:0;overflow:hidden;opacity:0;}
+#cd-banner.visible{max-height:80px;opacity:1;}
+.slot-card{position:relative;transition:transform .15s;}
+.slot-card:not(.on-cooldown):active{transform:scale(.9);}
+.slot-card.on-cooldown{opacity:.55;cursor:not-allowed;}
+.slot-card.on-cooldown:active{transform:none;}
+.settings-section{margin-bottom:16px;}
+.settings-section-title{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#3c494e;margin-bottom:10px;}
+
+/* ---- THEME TOGGLE ---- */
+.theme-btn{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;padding:10px 0;border-radius:12px;border:1.5px solid transparent;cursor:pointer;transition:all .2s;flex:1;}
+.theme-btn.selected{border-color:#006782;background:rgba(0,103,130,.08);}
+.theme-btn .t-icon{width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;margin-bottom:2px;}
+.theme-btn .t-label{font-size:11px;font-weight:600;color:#3c494e;}
+.theme-btn.selected .t-label{color:#006782;}
+
+/* ---- DARK MODE ---- */
+html.dark body{background:#0f1316;color:#e2e8ec;}
+html.dark .glass-card{background:rgba(30,38,44,0.82);border-color:rgba(60,80,90,0.5);}
+html.dark .tip-card{background:linear-gradient(135deg,rgba(0,103,130,.15) 0%,rgba(0,204,255,.12) 100%);border-color:rgba(0,103,130,.25);}
+html.dark header{background:rgba(15,19,22,0.85)!important;}
+html.dark nav{background:rgba(15,19,22,0.9)!important;border-color:rgba(60,80,90,0.4)!important;}
+html.dark .nav-inactive{color:#8ba4b0;}
+html.dark .nav-active{background:rgba(0,103,130,.35);color:#5ed4ff;}
+html.dark .text-on-surface{color:#e2e8ec!important;}
+html.dark .text-on-surface-variant{color:#8ba4b0!important;}
+html.dark .text-outline{color:#5a7480!important;}
+html.dark .text-primary{color:#5ed4ff!important;}
+html.dark .text-secondary{color:#7daaee!important;}
+html.dark .bg-surface-container{background:#1e262c!important;}
+html.dark #cd-banner{background:rgba(0,80,100,.2)!important;border-color:rgba(0,150,180,.25)!important;}
+html.dark .settings-section-title{color:#8ba4b0;}
+html.dark .theme-btn .t-label{color:#8ba4b0;}
+html.dark .theme-btn.selected .t-label{color:#5ed4ff;}
+html.dark .theme-btn.selected{border-color:#5ed4ff;background:rgba(0,103,130,.2);}
+html.dark input[type=number]{background:rgba(30,40,48,.9)!important;border-color:rgba(60,80,90,.6)!important;color:#e2e8ec!important;}
+html.dark .cd-label{color:#5ed4ff;}
+html.dark ::-webkit-scrollbar-thumb{background:#2d4050;}
+</style>
+</head>
+<body class="min-h-screen pb-24">
+
+<!-- Offline indicator -->
+<div id="offline-bar" style="display:none;position:fixed;top:0;left:0;width:100%;z-index:9999;background:#3a5f94;color:#fff;text-align:center;padding:6px 12px;font-size:12px;font-weight:600;font-family:inherit;letter-spacing:.03em;">
+  ✈️ Offline — data saved locally
+</div>
+
+<!-- Top App Bar -->
+<header class="fixed top-0 w-full z-50 bg-surface/80 backdrop-blur-md flex items-center justify-between px-5 h-16 border-b border-outline-variant/30">
+  <div class="flex items-center gap-2">
+    <span class="material-symbols-outlined text-primary text-2xl">waves</span>
+    <h1 class="text-[22px] font-bold text-primary tracking-tight">HydroFlow</h1>
+  </div>
+  <div class="flex items-center gap-2">
+    <div class="text-right">
+      <div class="text-xs font-semibold text-on-surface-variant" id="hdr-clock">00:00:00</div>
+      <div class="text-[10px] text-outline" id="hdr-date"></div>
+    </div>
+    <button class="w-10 h-10 rounded-full bg-surface-container flex items-center justify-center text-on-surface-variant active:scale-90 transition-transform duration-150">
+      <span class="material-symbols-outlined text-[22px]">account_circle</span>
+    </button>
+  </div>
+</header>
+
+<!-- ===== DASHBOARD ===== -->
+<main class="page active pt-20 px-5 max-w-2xl mx-auto" id="page-dashboard">
+
+  <!-- Hero 2D Cup -->
+  <section class="mt-4 flex flex-col items-center" style="min-height:360px;">
+
+    <!-- Stats above cup -->
+    <div class="text-center mb-3 pointer-events-none">
+      <span id="hero-label" class="text-[11px] font-semibold tracking-widest uppercase" style="color:#6c797f;">Current Intake</span>
+      <div class="flex items-baseline gap-1 justify-center mt-1">
+        <span class="text-[52px] font-bold leading-none" id="hero-liters" style="color:#006782;">0.0</span>
+        <span class="text-3xl font-semibold" id="hero-unit" style="color:#004d63;">L</span>
+      </div>
+      <span class="text-sm font-medium mt-1 block" id="hero-goal-label" style="color:#6c797f;">Goal: 2.0L</span>
+    </div>
+
+    <!-- Cup SVG -->
+    <div id="cup-container" style="cursor:pointer;" onclick="handleCupTap()">
+      <svg id="cup-svg" viewBox="0 0 220 290" width="200" height="264" style="overflow:visible; display:block;">
+        <defs>
+          <clipPath id="cup-clip">
+            <path d="M28,10 L192,10 L172,265 Q170,275 160,275 L60,275 Q50,275 48,265 Z"/>
+          </clipPath>
+          <linearGradient id="cup-glass-grad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%"   stop-color="#b2eaff" stop-opacity="0.22"/>
+            <stop offset="40%"  stop-color="#e0f8ff" stop-opacity="0.38"/>
+            <stop offset="100%" stop-color="#7dd8f0" stop-opacity="0.16"/>
+          </linearGradient>
+          <linearGradient id="water-grad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%"   stop-color="#5ed4ff" stop-opacity="0.95"/>
+            <stop offset="100%" stop-color="#00aadd" stop-opacity="1"/>
+          </linearGradient>
+          <linearGradient id="water-grad-dark" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%"   stop-color="#00ccff" stop-opacity="0.9"/>
+            <stop offset="100%" stop-color="#006782" stop-opacity="1"/>
+          </linearGradient>
+        </defs>
+
+        <!-- Water fill clipped inside cup -->
+        <g clip-path="url(#cup-clip)">
+          <rect id="water-rect" x="20" y="275" width="180" height="0" fill="url(#water-grad)"
+            style="transition: y 0.7s cubic-bezier(.4,0,.2,1), height 0.7s cubic-bezier(.4,0,.2,1);"/>
+          <path id="wave-path" fill="url(#water-grad)" opacity="0.9"
+            d="M28,275 Q110,275 192,275 L192,290 L28,290 Z"/>
+          <rect id="water-shine" x="60" y="275" width="16" height="0" rx="8"
+            fill="rgba(255,255,255,0.38)"
+            style="transition: y 0.7s cubic-bezier(.4,0,.2,1), height 0.7s cubic-bezier(.4,0,.2,1);"/>
+          <g id="bubble-group"></g>
+        </g>
+
+        <!-- Cup body on top so edges stay crisp -->
+        <path id="cup-outline"
+          d="M28,10 L192,10 L172,265 Q170,275 160,275 L60,275 Q50,275 48,265 Z"
+          fill="url(#cup-glass-grad)" stroke="#006782" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+
+        <!-- Rim -->
+        <line x1="28" y1="10" x2="192" y2="10" stroke="#5ed4ff" stroke-width="4" stroke-linecap="round" opacity="0.6"/>
+
+        <!--
+          Tick marks: left wall equation at height y (cup top=10, cup bot=265, total=255)
+          left_x(y)  = 28 + (48 - 28) * (y - 10) / 255  = 28 + 20*(y-10)/255
+          The tick starts 2px inside the wall and extends 12px inward.
+          At y=75:  left_x = 28 + 20*65/255 ≈ 33.1  → x1=33, x2=46
+          At y=130: left_x = 28 + 20*120/255 ≈ 37.4 → x1=37, x2=50
+          At y=185: left_x = 28 + 20*175/255 ≈ 41.7 → x1=42, x2=55
+          At y=240: left_x = 28 + 20*230/255 ≈ 46.0 → x1=46, x2=59
+        -->
+        <line x1="33" y1="75"  x2="46" y2="75"  stroke="#006782" stroke-width="1.5" stroke-linecap="round" opacity="0.4"/>
+        <line x1="37" y1="130" x2="50" y2="130" stroke="#006782" stroke-width="1.5" stroke-linecap="round" opacity="0.4"/>
+        <line x1="42" y1="185" x2="55" y2="185" stroke="#006782" stroke-width="1.5" stroke-linecap="round" opacity="0.4"/>
+        <line x1="46" y1="240" x2="59" y2="240" stroke="#006782" stroke-width="1.5" stroke-linecap="round" opacity="0.4"/>
+
+        <!-- Tap ripple -->
+        <circle id="tap-ripple" cx="110" cy="155" r="0" fill="none" stroke="#5ed4ff" stroke-width="2" opacity="0"/>
+      </svg>
+    </div>
+
+    <!-- Pct badge — outside and below the cup -->
+    <div class="mt-3 px-5 py-1.5 rounded-full" id="hero-pct-wrap"
+      style="background:rgba(0,103,130,0.1);border:1px solid rgba(0,103,130,0.18);">
+      <span class="text-[12px] font-bold uppercase tracking-wider" id="hero-pct" style="color:#006782;">0% REACHED</span>
+    </div>
+
+  </section>
+
+  <!-- Cooldown Banner -->
+  <div id="cd-banner" class="rounded-xl px-4 py-3 mb-0 mt-4 flex items-center gap-3" style="background:rgba(0,103,130,.07);border:1px solid rgba(0,103,130,.15);">
+    <span class="material-symbols-outlined text-primary text-[20px]">timer</span>
+    <div class="flex-1">
+      <p class="text-xs font-bold text-primary">Cooldown active</p>
+      <p class="text-[11px] text-on-surface-variant" id="cd-banner-text">Next entry available in —</p>
+    </div>
+    <button onclick="skipCooldown()" id="cd-skip-btn"
+      class="flex-shrink-0 rounded-full px-3 py-1.5 text-[11px] font-bold text-primary active:scale-90 transition-transform duration-150"
+      style="background:rgba(0,103,130,.13);border:1px solid rgba(0,103,130,.2);">
+      Skip
+    </button>
+    <div class="w-10 h-10 flex-shrink-0" style="position:relative;">
+      <svg viewBox="0 0 40 40" style="transform:rotate(-90deg);width:40px;height:40px;">
+        <circle cx="20" cy="20" r="16" fill="none" stroke="rgba(0,103,130,.15)" stroke-width="3"/>
+        <circle id="cd-ring-global" cx="20" cy="20" r="16" fill="none" stroke="#006782" stroke-width="3"
+          stroke-dasharray="100.5" stroke-dashoffset="100.5" stroke-linecap="round"/>
+      </svg>
+    </div>
+  </div>
+
+  <!-- Quick Add -->
+  <section class="mt-5">
+    <h2 class="text-xl font-semibold text-on-surface mb-4">Quick Add</h2>
+    <div class="grid grid-cols-2 gap-4" id="quick-add-grid">
+      <!-- Rendered by JS -->
+    </div>
+
+    <!-- Manual Add -->
+    <div class="glass-card rounded-xl p-4 mt-4 flex gap-3 items-center">
+      <span class="material-symbols-outlined text-primary">edit</span>
+      <input type="number" id="manual-ml" placeholder="Enter custom amount (ml)..." min="1" max="5000"
+        style="flex:1;background:rgba(236,238,240,0.6);border:1px solid rgba(187,200,208,0.4);border-radius:12px;padding:8px 14px;font-size:14px;font-weight:500;color:#191c1e;outline:none;font-family:inherit;">
+      <button onclick="addManual()" class="bg-primary text-on-primary rounded-full px-4 py-2 text-sm font-semibold active:scale-90 transition-transform duration-150 whitespace-nowrap">
+        Add
+      </button>
+    </div>
+  </section>
+
+  <!-- Today's Stats -->
+  <section class="mt-6">
+    <h2 class="text-xl font-semibold text-on-surface mb-4">Today's Stats</h2>
+    <div class="glass-card rounded-xl p-4 mb-4">
+      <div class="flex items-center justify-between mb-3">
+        <span class="text-[11px] font-bold tracking-widest text-on-surface-variant uppercase">Log Summary</span>
+        <span class="material-symbols-outlined text-outline text-[20px]">history</span>
+      </div>
+      <div id="dash-log-list" class="flex flex-col gap-2">
+        <p class="text-sm text-outline text-center py-2">No entries yet today.</p>
+      </div>
+    </div>
+    <div class="grid grid-cols-2 gap-4 mb-4">
+      <div class="glass-card rounded-xl p-4 text-center">
+        <p class="text-[11px] font-semibold tracking-widest text-on-surface-variant uppercase mb-1">Consumed</p>
+        <p class="text-2xl font-bold text-primary" id="stat-consumed">0 ml</p>
+      </div>
+      <div class="glass-card rounded-xl p-4 text-center">
+        <p class="text-[11px] font-semibold tracking-widest text-on-surface-variant uppercase mb-1">Remaining</p>
+        <p class="text-2xl font-bold text-secondary" id="stat-remaining">2000 ml</p>
+      </div>
+    </div>
+    <div id="goal-banner" class="hidden rounded-xl p-4 mb-4 text-center" style="background:rgba(0,204,255,.12);border:1px solid rgba(0,103,130,.2);">
+      <span class="material-symbols-outlined text-primary ms-filled">check_circle</span>
+      <p class="text-sm font-semibold text-primary mt-1">Daily goal reached! Stay hydrated.</p>
+    </div>
+    <div class="tip-card rounded-xl p-4">
+      <div class="flex items-center gap-2 mb-3 text-primary">
+        <span class="material-symbols-outlined text-[20px]">lightbulb</span>
+        <span class="text-[11px] font-bold tracking-widest uppercase">Hydration Tip</span>
+      </div>
+      <p class="text-sm text-on-surface-variant italic leading-relaxed" id="tip-text"></p>
+    </div>
+  </section>
+</main>
+
+<!-- ===== LOG PAGE ===== -->
+<main class="page pt-20 px-5 max-w-2xl mx-auto" id="page-log">
+  <div class="mt-4">
+    <h2 class="text-xl font-semibold text-on-surface mb-4">Today's Full Log</h2>
+    <div id="full-log-list" class="flex flex-col gap-3"></div>
+    <button onclick="clearAll()" class="mt-5 w-full rounded-xl py-3 text-sm font-semibold text-error border border-error-container active:scale-95 transition-transform" style="background:rgba(186,26,26,.05);">
+      Clear Today's Log
+    </button>
+  </div>
+</main>
+
+<!-- ===== TRENDS PAGE ===== -->
+<main class="page pt-20 px-5 max-w-2xl mx-auto" id="page-trends">
+  <div class="mt-4">
+    <h2 class="text-xl font-semibold text-on-surface mb-4">Trends</h2>
+    <div class="glass-card rounded-xl p-5 mb-4">
+      <p class="text-[11px] font-bold tracking-widest text-on-surface-variant uppercase mb-3">Daily Progress</p>
+      <div class="flex items-end gap-2 h-28" id="trend-bars"></div>
+      <div class="flex justify-between mt-2" id="trend-labels"></div>
+    </div>
+    <div class="grid grid-cols-2 gap-4">
+      <div class="glass-card rounded-xl p-4 text-center">
+        <p class="text-[11px] font-semibold tracking-widest text-on-surface-variant uppercase mb-1">7-day avg</p>
+        <p class="text-2xl font-bold text-primary" id="trend-avg">—</p>
+      </div>
+      <div class="glass-card rounded-xl p-4 text-center">
+        <p class="text-[11px] font-semibold tracking-widest text-on-surface-variant uppercase mb-1">Best day</p>
+        <p class="text-2xl font-bold text-secondary" id="trend-best">—</p>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- ===== SETTINGS PAGE ===== -->
+<main class="page pt-20 px-5 max-w-2xl mx-auto" id="page-settings">
+  <div class="mt-4">
+
+    <!-- Daily Goal -->
+    <div class="settings-section">
+      <p class="settings-section-title">Daily Goal</p>
+      <div class="glass-card rounded-xl p-5">
+        <div class="flex gap-3 items-center">
+          <input type="number" id="goal-input" value="2000" min="500" max="5000" step="100"
+            style="flex:1;background:rgba(236,238,240,.8);border:1px solid rgba(187,200,208,.5);border-radius:12px;padding:10px 14px;font-size:15px;font-weight:500;color:#191c1e;outline:none;font-family:inherit;">
+          <button onclick="saveGoal()" class="bg-primary text-on-primary rounded-full px-5 py-2.5 text-sm font-semibold active:scale-90 transition-transform">Save</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cooldown -->
+    <div class="settings-section">
+      <p class="settings-section-title">Button Cooldown</p>
+      <div class="glass-card rounded-xl p-5">
+        <p class="text-sm text-on-surface-variant mb-3 leading-relaxed">Prevent accidental double-logging by setting a minimum time between quick-add taps.</p>
+        <div class="flex gap-3 items-center">
+          <input type="number" id="cd-input" value="10" min="0" max="60"
+            style="flex:1;background:rgba(236,238,240,.8);border:1px solid rgba(187,200,208,.5);border-radius:12px;padding:10px 14px;font-size:15px;font-weight:500;color:#191c1e;outline:none;font-family:inherit;">
+          <span class="text-sm text-on-surface-variant whitespace-nowrap">minutes</span>
+          <button onclick="saveCooldown()" class="bg-primary text-on-primary rounded-full px-5 py-2.5 text-sm font-semibold active:scale-90 transition-transform">Save</button>
+        </div>
+        <p class="text-[11px] text-outline mt-2">Set to 0 to disable cooldown.</p>
+      </div>
+    </div>
+
+    <!-- Custom Quick-Add Amounts -->
+    <div class="settings-section">
+      <p class="settings-section-title">Custom Quick-Add Amounts</p>
+      <div class="glass-card rounded-xl p-5">
+        <p class="text-sm text-on-surface-variant mb-4 leading-relaxed">Customize the 4 quick-add buttons on the dashboard.</p>
+        <div class="flex flex-col gap-3" id="custom-slots-settings">
+          <!-- Rendered by JS -->
+        </div>
+        <button onclick="saveCustomSlots()" class="mt-4 w-full bg-primary text-on-primary rounded-full py-2.5 text-sm font-semibold active:scale-95 transition-transform">
+          Save Amounts
+        </button>
+      </div>
+    </div>
+
+    <!-- Appearance -->
+    <div class="settings-section">
+      <p class="settings-section-title">Appearance</p>
+      <div class="glass-card rounded-xl p-5">
+        <p class="text-sm text-on-surface-variant mb-4 leading-relaxed">Choose how HydroFlow looks. System follows your device setting.</p>
+        <div class="flex gap-3">
+          <button class="theme-btn" id="theme-light" onclick="setTheme('light')">
+            <div class="t-icon" style="background:#f2f4f6;border:1px solid rgba(187,200,208,.6);">
+              <span class="material-symbols-outlined" style="color:#006782;font-size:20px;">light_mode</span>
+            </div>
+            <span class="t-label">Light</span>
+          </button>
+          <button class="theme-btn" id="theme-dark" onclick="setTheme('dark')">
+            <div class="t-icon" style="background:#1e262c;border:1px solid rgba(60,80,90,.5);">
+              <span class="material-symbols-outlined" style="color:#5ed4ff;font-size:20px;">dark_mode</span>
+            </div>
+            <span class="t-label">Dark</span>
+          </button>
+          <button class="theme-btn" id="theme-system" onclick="setTheme('system')">
+            <div class="t-icon" style="background:linear-gradient(135deg,#f2f4f6 50%,#1e262c 50%);border:1px solid rgba(187,200,208,.4);">
+              <span class="material-symbols-outlined" style="color:#006782;font-size:20px;mix-blend-mode:difference;filter:invert(.4);">contrast</span>
+            </div>
+            <span class="t-label">System</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- NFC Setup -->
+    <div class="settings-section">
+      <p class="settings-section-title">NFC Sticker Setup</p>
+      <div class="glass-card rounded-xl p-5">
+        <p class="text-sm text-on-surface-variant leading-relaxed mb-3">Use the <strong class="text-on-surface">NFC Tools</strong> app → Write → URL → paste this page's URL and append <code style="background:rgba(236,238,240,.9);padding:1px 6px;border-radius:4px;font-size:11px;">?add=250</code> at the end.</p>
+        <div class="flex flex-col gap-2">
+          <div class="flex justify-between text-sm text-on-surface-variant"><span>Small cup sticker</span><code class="text-primary text-xs">?add=150</code></div>
+          <div class="flex justify-between text-sm text-on-surface-variant"><span>Glass sticker</span><code class="text-primary text-xs">?add=250</code></div>
+          <div class="flex justify-between text-sm text-on-surface-variant"><span>Bottle sticker</span><code class="text-primary text-xs">?add=500</code></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- ===== CONFETTI OVERLAY ===== -->
+<div id="confetti-overlay" style="display:none;position:fixed;inset:0;z-index:999;pointer-events:none;">
+  <canvas id="confetti-canvas" style="position:absolute;inset:0;width:100%;height:100%;"></canvas>
+</div>
+
+<!-- Congratulation Modal -->
+<div id="congrats-modal" style="display:none;position:fixed;inset:0;z-index:1000;align-items:center;justify-content:center;padding:24px;">
+  <div style="position:absolute;inset:0;background:rgba(0,0,0,0.45);backdrop-filter:blur(6px);" onclick="closeCongrats()"></div>
+  <div id="congrats-card" style="position:relative;width:100%;max-width:340px;border-radius:24px;padding:32px 24px;text-align:center;background:rgba(255,255,255,0.95);backdrop-filter:blur(20px);border:1px solid rgba(187,200,208,0.5);transform:scale(0.8);opacity:0;transition:transform .4s cubic-bezier(.34,1.56,.64,1),opacity .3s;">
+    <div style="width:72px;height:72px;border-radius:50%;background:linear-gradient(135deg,#00ccff,#006782);display:flex;align-items:center;justify-content:center;margin:0 auto 16px;box-shadow:0 8px 24px rgba(0,103,130,.3);">
+      <span class="material-symbols-outlined ms-filled" style="font-size:36px;color:#fff;">emoji_events</span>
+    </div>
+    <h2 style="font-size:22px;font-weight:700;color:#191c1e;margin:0 0 8px;letter-spacing:-.01em;">Goal Reached!</h2>
+    <p style="font-size:14px;color:#3c494e;line-height:1.6;margin:0 0 6px;">You've hit your daily hydration target of</p>
+    <p style="font-size:28px;font-weight:700;color:#006782;margin:0 0 16px;" id="congrats-goal-amount">2.0L</p>
+    <p style="font-size:13px;color:#6c797f;line-height:1.5;margin:0 0 24px;">Great job staying hydrated today! Your body thanks you.</p>
+    <button onclick="closeCongrats()" style="width:100%;background:linear-gradient(135deg,#006782,#005369);color:#fff;border:none;border-radius:999px;padding:14px;font-size:15px;font-weight:700;font-family:inherit;cursor:pointer;letter-spacing:.01em;transition:transform .15s,opacity .15s;" onmousedown="this.style.transform='scale(.97)'" onmouseup="this.style.transform='scale(1)'">
+      Keep it up!
+    </button>
+  </div>
+</div>
+
+<!-- Bottom Nav -->
+<nav class="fixed bottom-0 left-0 w-full z-50 bg-surface/85 backdrop-blur-md border-t border-outline-variant/30 rounded-t-2xl flex justify-around items-center px-4 pb-4 pt-2">
+  <button onclick="showPage('dashboard')" id="nav-dashboard" class="nav-active flex flex-col items-center px-4 py-1 gap-0.5 transition-all duration-200 active:scale-90">
+    <span class="material-symbols-outlined ms-filled text-[22px]">water_drop</span>
+    <span class="text-[11px] font-semibold">Dashboard</span>
+  </button>
+  <button onclick="showPage('log')" id="nav-log" class="nav-inactive flex flex-col items-center px-4 py-1 gap-0.5 transition-all duration-200 active:scale-90">
+    <span class="material-symbols-outlined text-[22px]">list_alt</span>
+    <span class="text-[11px] font-semibold">Log</span>
+  </button>
+  <button onclick="showPage('trends')" id="nav-trends" class="nav-inactive flex flex-col items-center px-4 py-1 gap-0.5 transition-all duration-200 active:scale-90">
+    <span class="material-symbols-outlined text-[22px]">insights</span>
+    <span class="text-[11px] font-semibold">Trends</span>
+  </button>
+  <button onclick="showPage('settings')" id="nav-settings" class="nav-inactive flex flex-col items-center px-4 py-1 gap-0.5 transition-all duration-200 active:scale-90">
+    <span class="material-symbols-outlined text-[22px]">settings</span>
+    <span class="text-[11px] font-semibold">Settings</span>
+  </button>
+</nav>
+
+<script>
+/* ================================================================
+   CONSTANTS & STORAGE KEYS
+================================================================ */
+const SKEY = 'hf_log_v2', GKEY = 'hf_goal_v2', HKEY = 'hf_history_v2';
+const CDKEY = 'hf_cooldown_v2', LASTKEY = 'hf_last_v2', SLOTSKEY = 'hf_slots_v2';
+
+const COOLDOWN_MS = () => cooldownMin * 60 * 1000;
+const CIRCUMFERENCE = 100.53; // 2π×16
+
+const TIPS = [
+  '"Drinking a glass of water right after waking up helps jumpstart your metabolism and clears toxins."',
+  '"Staying hydrated improves concentration and cognitive performance by up to 30%."',
+  '"Your body is about 60% water — replenishing it keeps your energy levels stable all day."',
+  '"Drinking water before meals can naturally reduce calorie intake and aid digestion."',
+  '"Even mild dehydration (1–2%) can cause fatigue, headaches, and reduced focus."',
+];
+
+const SLOT_ICONS = ['local_drink','local_drink','water_bottle','water_bottle'];
+const SLOT_LABELS = ['Small cup','Small glass','Can','Standard bottle'];
+
+/* ================================================================
+   STATE
+================================================================ */
+let goal = parseInt(localStorage.getItem(GKEY) || '2000');
+let cooldownMin = parseFloat(localStorage.getItem(CDKEY) || '10');
+let lastAddedTs = parseInt(localStorage.getItem(LASTKEY) || '0');
+let customSlots = JSON.parse(localStorage.getItem(SLOTSKEY) || '[150,250,330,500]');
+let entries = [], lastDate = '';
+let cdTickInterval = null;
+
+/* ================================================================
+   HELPERS
+================================================================ */
+function todayStr() { return new Date().toDateString(); }
+function total() { return entries.reduce((s,e) => s+e.ml, 0); }
+function msSinceLastAdd() { return lastAddedTs ? Date.now() - lastAddedTs : Infinity; }
+function cdRemaining() { return Math.max(0, COOLDOWN_MS() - msSinceLastAdd()); }
+function isCoolingDown() { return cooldownMin > 0 && cdRemaining() > 0; }
+
+function fmtCountdown(ms) {
+  const totalSec = Math.ceil(ms / 1000);
+  const m = Math.floor(totalSec / 60);
+  const s = totalSec % 60;
+  return m > 0 ? `${m}m ${s}s` : `${s}s`;
+}
+
+/* ================================================================
+   DATA
+================================================================ */
+function loadData() {
+  const raw = localStorage.getItem(SKEY);
+  if (raw) {
+    try { const p = JSON.parse(raw); entries = p.date === todayStr() ? (p.entries||[]) : []; }
+    catch(e) { entries = []; }
+  }
+  lastDate = todayStr();
+  document.getElementById('goal-input').value = goal;
+  document.getElementById('cd-input').value = cooldownMin;
+  document.getElementById('tip-text').textContent = TIPS[new Date().getDay() % TIPS.length];
+  saveData();
+}
+
+function saveData() {
+  localStorage.setItem(SKEY, JSON.stringify({ date: todayStr(), entries }));
+  localStorage.setItem(GKEY, String(goal));
+  localStorage.setItem(CDKEY, String(cooldownMin));
+  localStorage.setItem(LASTKEY, String(lastAddedTs));
+  localStorage.setItem(SLOTSKEY, JSON.stringify(customSlots));
+  saveHistory();
+}
+
+function saveHistory() {
+  let h = {};
+  try { h = JSON.parse(localStorage.getItem(HKEY)||'{}'); } catch(e) {}
+  h[todayStr()] = total();
+  localStorage.setItem(HKEY, JSON.stringify(h));
+}
+
+function getHistory() {
+  try { return JSON.parse(localStorage.getItem(HKEY)||'{}'); } catch(e) { return {}; }
+}
+
+/* ================================================================
+   ADD WATER
+================================================================ */
+function quickAdd(ml) {
+  if (isCoolingDown()) {
+    shakeCooldownBanner();
+    return;
+  }
+  lastAddedTs = Date.now();
+  addWater(ml, 'quick');
+  startCooldownTick();
+}
+
+function addManual() {
+  const inp = document.getElementById('manual-ml');
+  const val = parseInt(inp.value);
+  if (val > 0 && val <= 5000) {
+    addWater(val, 'manual');
+    inp.value = '';
+  } else {
+    inp.style.borderColor = '#ba1a1a';
+    setTimeout(() => inp.style.borderColor = '', 700);
+    inp.focus();
+  }
+}
+
+function addWater(ml, src) {
+  entries.push({ ml, ts: Date.now(), src: src||'quick' });
+  saveData();
+  renderAll();
+  updateCup(total() / goal);
+}
+
+function removeEntry(i) {
+  entries.splice(i, 1);
+  saveData();
+  renderAll();
+  updateCup(total() / goal);
+}
+
+function clearAll() {
+  if (!confirm('Clear all entries for today?')) return;
+  entries = [];
+  saveData();
+  renderAll();
+  updateCup(0);
+}
+
+/* ================================================================
+   SETTINGS SAVE
+================================================================ */
+function saveGoal() {
+  const v = parseInt(document.getElementById('goal-input').value);
+  if (v >= 500 && v <= 5000) { goal = v; saveData(); renderAll(); updateCup(total()/goal); }
+}
+
+function saveCooldown() {
+  const v = parseFloat(document.getElementById('cd-input').value);
+  if (v >= 0 && v <= 60) { cooldownMin = v; saveData(); renderQuickAddGrid(); updateCooldownUI(); }
+}
+
+function saveCustomSlots() {
+  const inputs = document.querySelectorAll('.slot-setting-input');
+  const vals = [];
+  let ok = true;
+  inputs.forEach((inp, i) => {
+    const v = parseInt(inp.value);
+    if (v >= 10 && v <= 5000) { vals.push(v); inp.style.borderColor = ''; }
+    else { inp.style.borderColor = '#ba1a1a'; ok = false; }
+  });
+  if (ok) {
+    customSlots = vals;
+    saveData();
+    renderQuickAddGrid();
+    renderSlotSettings();
+    showToast('Quick-add amounts saved!');
+  }
+}
+
+/* ================================================================
+   COOLDOWN UI
+================================================================ */
+function startCooldownTick() {
+  if (cdTickInterval) clearInterval(cdTickInterval);
+  updateCooldownUI();
+  if (cooldownMin <= 0) return;
+  cdTickInterval = setInterval(() => {
+    updateCooldownUI();
+    if (!isCoolingDown()) clearInterval(cdTickInterval);
+  }, 1000);
+}
+
+function updateCooldownUI() {
+  const cooling = isCoolingDown();
+  const banner = document.getElementById('cd-banner');
+  const ring = document.getElementById('cd-ring-global');
+  const bannerText = document.getElementById('cd-banner-text');
+
+  if (cooling) {
+    const rem = cdRemaining();
+    const total_ms = COOLDOWN_MS();
+    const pct = 1 - (rem / total_ms);
+    const offset = CIRCUMFERENCE * (1 - pct);
+    banner.classList.add('visible');
+    ring.style.strokeDashoffset = offset;
+    bannerText.textContent = 'Next entry available in ' + fmtCountdown(rem);
+  } else {
+    banner.classList.remove('visible');
+    ring.style.strokeDashoffset = CIRCUMFERENCE;
+  }
+
+  // Update button states
+  document.querySelectorAll('.qa-btn, .slot-card').forEach(btn => {
+    btn.classList.toggle('on-cooldown', cooling);
+  });
+  // Update per-button countdown labels
+  document.querySelectorAll('.cd-label').forEach(lbl => {
+    lbl.textContent = cooling ? fmtCountdown(cdRemaining()) : '';
+    lbl.style.display = cooling ? 'block' : 'none';
+  });
+}
+
+function shakeCooldownBanner() {
+  const banner = document.getElementById('cd-banner');
+  banner.style.transform = 'translateX(-6px)';
+  setTimeout(() => banner.style.transform = 'translateX(6px)', 80);
+  setTimeout(() => banner.style.transform = 'translateX(-4px)', 160);
+  setTimeout(() => banner.style.transform = 'translateX(0)', 240);
+}
+
+function skipCooldown() {
+  if (!isCoolingDown()) return;
+  const rem = fmtCountdown(cdRemaining());
+  if (!confirm('Skip the remaining ' + rem + ' cooldown and unlock quick-add now?')) return;
+  lastAddedTs = 0;
+  localStorage.setItem(LASTKEY, '0');
+  if (cdTickInterval) { clearInterval(cdTickInterval); cdTickInterval = null; }
+  updateCooldownUI();
+  showToast('Cooldown skipped — quick-add unlocked');
+}
+
+/* ================================================================
+   RENDER QUICK ADD GRID
+================================================================ */
+function renderQuickAddGrid() {
+  const grid = document.getElementById('quick-add-grid');
+  const cooling = isCoolingDown();
+  grid.innerHTML = customSlots.map((ml, i) => {
+    const icon = SLOT_ICONS[i] || 'water_drop';
+    const label = SLOT_LABELS[i] || `Preset ${i+1}`;
+    return `
+    <button class="qa-btn glass-card rounded-xl p-5 flex flex-col items-center gap-3 ${cooling ? 'on-cooldown' : ''}"
+      onclick="quickAdd(${ml})" style="position:relative;overflow:hidden;">
+      <div class="w-12 h-12 rounded-full bg-secondary-container/30 flex items-center justify-center text-secondary">
+        <span class="material-symbols-outlined">${icon}</span>
+      </div>
+      <div class="text-center">
+        <span class="block text-lg font-semibold text-on-surface">${ml}ml</span>
+        <span class="text-sm text-on-surface-variant">${label}</span>
+      </div>
+      <div class="cd-label" style="display:${cooling?'block':'none'}">${cooling ? fmtCountdown(cdRemaining()) : ''}</div>
+    </button>`;
+  }).join('');
+}
+
+/* ================================================================
+   RENDER SLOT SETTINGS
+================================================================ */
+function renderSlotSettings() {
+  const container = document.getElementById('custom-slots-settings');
+  container.innerHTML = customSlots.map((ml, i) => {
+    const label = SLOT_LABELS[i] || `Slot ${i+1}`;
+    return `<div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-full bg-secondary-container/20 flex items-center justify-center text-secondary flex-shrink-0">
+        <span class="material-symbols-outlined text-[18px]">${SLOT_ICONS[i]||'water_drop'}</span>
+      </div>
+      <span class="text-sm text-on-surface-variant w-28 flex-shrink-0">${label}</span>
+      <input type="number" class="slot-setting-input" value="${ml}" min="10" max="5000"
+        style="flex:1;background:rgba(236,238,240,.8);border:1px solid rgba(187,200,208,.5);border-radius:10px;padding:8px 12px;font-size:14px;font-weight:500;color:#191c1e;outline:none;font-family:inherit;transition:border-color .2s;">
+      <span class="text-sm text-on-surface-variant">ml</span>
+    </div>`;
+  }).join('');
+}
+
+/* ================================================================
+   RENDER ALL
+================================================================ */
+function renderAll() {
+  const t = total();
+  const pct = Math.min(1, t / goal);
+  const prevTotal = parseInt(document.getElementById('stat-consumed').textContent) || 0;
+  document.getElementById('hero-liters').textContent = (t/1000).toFixed(1);
+  document.getElementById('hero-goal-label').textContent = 'Goal: ' + (goal/1000).toFixed(1) + 'L';
+  document.getElementById('hero-pct').textContent = Math.round(pct*100) + '% REACHED';
+  document.getElementById('stat-consumed').textContent = t.toLocaleString() + ' ml';
+  document.getElementById('stat-remaining').textContent = Math.max(0, goal-t).toLocaleString() + ' ml';
+  document.getElementById('goal-banner').classList.toggle('hidden', pct < 1);
+  checkGoalReached(prevTotal, t);
+  updateHeroTextColor();
+  renderDashLog();
+  renderFullLog();
+}
+
+function renderDashLog() {
+  const el = document.getElementById('dash-log-list');
+  const recent = [...entries].reverse().slice(0, 5);
+  if (!recent.length) { el.innerHTML = '<p class="text-sm text-outline text-center py-2">No entries yet today.</p>'; return; }
+  el.innerHTML = recent.map((e, ri) => {
+    const i = entries.length - 1 - ri;
+    const ts = new Date(e.ts).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+    const badge = e.src==='manual' ? '<span class="log-badge" style="background:rgba(159,194,254,.4);color:#294f83">manual</span>'
+                : e.src==='nfc'    ? '<span class="log-badge" style="background:rgba(0,204,255,.25);color:#005369">nfc</span>' : '';
+    return `<div class="flex items-center justify-between py-1.5 border-b border-outline-variant/30 last:border-0">
+      <div class="flex items-center gap-2"><span class="text-sm text-on-surface-variant">Water (${ts})</span>${badge}</div>
+      <span class="text-sm font-bold text-on-surface">${e.ml}ml</span>
+    </div>`;
+  }).join('');
+}
+
+function renderFullLog() {
+  const el = document.getElementById('full-log-list');
+  if (!entries.length) { el.innerHTML = '<div class="glass-card rounded-xl p-5 text-center text-sm text-outline">No entries yet today.</div>'; return; }
+  el.innerHTML = [...entries].reverse().map((e, ri) => {
+    const i = entries.length - 1 - ri;
+    const ts = new Date(e.ts).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+    const badge = e.src==='manual' ? '<span class="log-badge" style="background:rgba(159,194,254,.4);color:#294f83">manual</span>'
+                : e.src==='nfc'    ? '<span class="log-badge" style="background:rgba(0,204,255,.25);color:#005369">nfc</span>' : '';
+    return `<div class="glass-card rounded-xl p-4 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-full flex items-center justify-center text-primary" style="background:rgba(0,204,255,.15);">
+          <span class="material-symbols-outlined text-[18px]">water_drop</span>
+        </div>
+        <div>
+          <div class="flex items-center gap-1.5"><span class="text-sm font-semibold text-on-surface">Water</span>${badge}</div>
+          <span class="text-xs text-outline">${ts}</span>
+        </div>
+      </div>
+      <div class="flex items-center gap-3">
+        <span class="text-base font-bold text-on-surface">${e.ml}ml</span>
+        <button onclick="removeEntry(${i})" class="w-7 h-7 rounded-full flex items-center justify-center text-error active:scale-90 transition-transform" style="background:rgba(186,26,26,.12);">
+          <span class="material-symbols-outlined text-[16px]">close</span>
+        </button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderTrends() {
+  const h = getHistory();
+  const days = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(); d.setDate(d.getDate()-i);
+    days.push({ label: d.toLocaleDateString([],{weekday:'short'}), val: h[d.toDateString()]||0 });
+  }
+  const maxVal = Math.max(...days.map(d=>d.val), goal, 1);
+  const active = days.filter(d=>d.val>0);
+  const avg = active.length ? Math.round(active.reduce((s,d)=>s+d.val,0)/active.length) : 0;
+  const best = Math.max(...days.map(d=>d.val));
+  document.getElementById('trend-avg').textContent = avg>0 ? (avg/1000).toFixed(1)+'L' : '—';
+  document.getElementById('trend-best').textContent = best>0 ? (best/1000).toFixed(1)+'L' : '—';
+  document.getElementById('trend-bars').innerHTML = days.map(d => {
+    const h = Math.max(4, Math.round((d.val/maxVal)*100));
+    return `<div class="flex-1 flex flex-col items-center justify-end gap-1">
+      <div class="w-full rounded-full transition-all duration-500" style="height:${h}%;background:${d.val>=goal?'#00ccff':'rgba(0,103,130,.25)'}"></div>
+    </div>`;
+  }).join('');
+  document.getElementById('trend-labels').innerHTML = days.map(d =>
+    `<span class="flex-1 text-center text-[10px] font-semibold text-outline">${d.label}</span>`
+  ).join('');
+}
+
+/* ================================================================
+   TOAST
+================================================================ */
+function showToast(msg) {
+  let t = document.getElementById('hf-toast');
+  if (!t) {
+    t = document.createElement('div');
+    t.id = 'hf-toast';
+    t.style.cssText = 'position:fixed;bottom:88px;left:50%;transform:translateX(-50%) translateY(20px);background:#006782;color:#fff;padding:10px 20px;border-radius:999px;font-size:13px;font-weight:600;white-space:nowrap;opacity:0;transition:all .3s;z-index:9999;font-family:inherit;';
+    document.body.appendChild(t);
+  }
+  t.textContent = msg;
+  t.style.opacity = '1'; t.style.transform = 'translateX(-50%) translateY(0)';
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => { t.style.opacity='0'; t.style.transform='translateX(-50%) translateY(20px)'; }, 2200);
+}
+
+/* ================================================================
+   NAVIGATION
+================================================================ */
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  ['dashboard','log','trends','settings'].forEach(n => {
+    document.getElementById('nav-'+n).classList.toggle('nav-active', n===name);
+    document.getElementById('nav-'+n).classList.toggle('nav-inactive', n!==name);
+  });
+  if (name==='trends') renderTrends();
+  if (name==='settings') { renderSlotSettings(); updateThemeButtons(); }
+}
+
+/* ================================================================
+   CLOCK + AUTO RESET
+================================================================ */
+function updateClock() {
+  const now = new Date();
+  const h = String(now.getHours()).padStart(2,'0');
+  const m = String(now.getMinutes()).padStart(2,'0');
+  const s = String(now.getSeconds()).padStart(2,'0');
+  document.getElementById('hdr-clock').textContent = h+':'+m+':'+s;
+  document.getElementById('hdr-date').textContent = now.toLocaleDateString([],{month:'short',day:'numeric',weekday:'short'});
+  if (todayStr() !== lastDate) {
+    lastDate = todayStr(); entries = []; saveData(); renderAll(); updateCup(0);
+  }
+}
+
+/* ================================================================
+   NFC
+================================================================ */
+function handleNFC() {
+  const p = new URLSearchParams(window.location.search);
+  const add = parseInt(p.get('add')||'0');
+  if (add>0 && add<=3000) { setTimeout(()=>addWater(add,'nfc'),400); window.history.replaceState({},'',window.location.pathname); }
+}
+
+/* ================================================================
+   2D SVG CUP
+================================================================ */
+let cupTargetPct = 0, cupCurrentPct = 0, cupAnimId = null;
+let waveTime = 0, waveAnimId = null;
+
+// Cup geometry constants (matching SVG viewBox)
+const CUP_TOP_Y    = 10;
+const CUP_BOT_Y    = 275;
+const CUP_FILL_H   = CUP_BOT_Y - CUP_TOP_Y;  // 265px fillable height
+
+function updateCup(pct) {
+  cupTargetPct = Math.min(1, Math.max(0, pct));
+  if (!cupAnimId) animateCupFill();
+  if (!waveAnimId) animateWave();
+}
+
+function animateCupFill() {
+  const diff = cupTargetPct - cupCurrentPct;
+  if (Math.abs(diff) < 0.001) {
+    cupCurrentPct = cupTargetPct;
+    cupAnimId = null;
+    renderCupFill(cupCurrentPct);
+    return;
+  }
+  cupCurrentPct += diff * 0.08;
+  renderCupFill(cupCurrentPct);
+  cupAnimId = requestAnimationFrame(animateCupFill);
+}
+
+function renderCupFill(pct) {
+  const fillH   = Math.round(pct * CUP_FILL_H);
+  const fillY   = CUP_BOT_Y - fillH;
+  const isDark  = document.documentElement.classList.contains('dark');
+
+  const waterRect  = document.getElementById('water-rect');
+  const waterShine = document.getElementById('water-shine');
+  const cupOutline = document.getElementById('cup-outline');
+  const rimLine    = document.querySelector('#cup-svg line');
+  const ticks      = document.querySelectorAll('#cup-svg line:not(:first-of-type)');
+
+  if (!waterRect) return;
+
+  waterRect.setAttribute('y', fillY);
+  waterRect.setAttribute('height', fillH + 10);
+
+  // Shine bar inside water
+  waterShine.setAttribute('y', fillH > 30 ? fillY + 8 : fillY);
+  waterShine.setAttribute('height', fillH > 30 ? Math.min(fillH * 0.28, 55) : 0);
+
+  // Swap gradient for dark mode
+  const grad = isDark ? 'url(#water-grad-dark)' : 'url(#water-grad)';
+  waterRect.setAttribute('fill', grad);
+  document.getElementById('wave-path').setAttribute('fill', grad);
+
+  // Adapt cup outline stroke for dark mode
+  const strokeCol = isDark ? '#5ed4ff' : '#006782';
+  const glassOpacity = isDark ? '0.25' : '0.15';
+  if (cupOutline) {
+    cupOutline.setAttribute('stroke', strokeCol);
+    cupOutline.style.fill = isDark
+      ? 'rgba(0,100,130,0.12)'
+      : 'url(#cup-glass-grad)';
+  }
+
+  updateHeroTextColor();
+}
+
+function animateWave() {
+  waveTime += 0.045;
+  const pct   = cupCurrentPct;
+  const fillH = pct * CUP_FILL_H;
+  const fillY = CUP_BOT_Y - fillH;
+
+  if (pct > 0.01) {
+    const amp   = pct < 0.97 ? 5 : 1;
+    const waveY = fillY;
+    const path  = `M28,${waveY + amp} ` +
+      `Q69,${waveY - amp} 110,${waveY + amp} ` +
+      `Q151,${waveY + amp * 2} 192,${waveY - amp * 0.5} ` +
+      `L192,${CUP_BOT_Y + 10} L28,${CUP_BOT_Y + 10} Z`;
+    const wp = document.getElementById('wave-path');
+    if (wp) wp.setAttribute('d', path);
+  } else {
+    const wp = document.getElementById('wave-path');
+    if (wp) wp.setAttribute('d', `M28,${CUP_BOT_Y} L192,${CUP_BOT_Y} L192,310 L28,310 Z`);
+  }
+  waveAnimId = requestAnimationFrame(animateWave);
+}
+
+function handleCupTap() {
+  quickAdd(customSlots[1] || 250);
+  triggerTapRipple();
+  spawnBubbles();
+}
+
+function triggerTapRipple() {
+  const r = document.getElementById('tap-ripple');
+  if (!r) return;
+  r.setAttribute('r', '0'); r.setAttribute('opacity', '0.8');
+  let radius = 0, done = false;
+  function grow() {
+    if (done) return;
+    radius += 4;
+    r.setAttribute('r', radius);
+    r.setAttribute('opacity', Math.max(0, 0.8 - radius / 80));
+    if (radius < 80) requestAnimationFrame(grow);
+    else { r.setAttribute('r', '0'); r.setAttribute('opacity', '0'); done = true; }
+  }
+  requestAnimationFrame(grow);
+}
+
+function spawnBubbles() {
+  const g = document.getElementById('bubble-group');
+  if (!g) return;
+  const pct   = cupCurrentPct;
+  const fillY = CUP_BOT_Y - pct * CUP_FILL_H;
+  const count = Math.min(8, Math.max(3, Math.floor((customSlots[1]||250) / 60)));
+
+  for (let i = 0; i < count; i++) {
+    const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    const cx     = 55 + Math.random() * 110;
+    const startY = Math.max(fillY + 10, CUP_BOT_Y - 30) - Math.random() * 20;
+    const r      = 3 + Math.random() * 5;
+    circle.setAttribute('cx', cx);
+    circle.setAttribute('cy', startY);
+    circle.setAttribute('r',  r);
+    circle.setAttribute('fill', 'rgba(255,255,255,0.5)');
+    circle.style.transition = `cy ${0.55 + Math.random() * 0.7}s ease-out, opacity 0.5s`;
+    g.appendChild(circle);
+    setTimeout(() => {
+      circle.setAttribute('cy', startY - 55 - Math.random() * 50);
+      circle.style.opacity = '0';
+    }, 30 + i * 65);
+    setTimeout(() => circle.remove(), 1500);
+  }
+}
+
+/* ================================================================
+   HERO TEXT COLOR
+================================================================ */
+function updateHeroTextColor() {
+  const dark = document.documentElement.classList.contains('dark');
+  const main  = dark ? '#e2e8ec' : '#006782';
+  const sub   = dark ? '#5ed4ff' : '#004d63';
+  const muted = dark ? 'rgba(139,164,176,0.9)' : '#6c797f';
+  const pctBg     = dark ? 'rgba(0,103,130,0.25)' : 'rgba(0,103,130,0.10)';
+  const pctBorder = dark ? 'rgba(94,212,255,0.3)'  : 'rgba(0,103,130,0.18)';
+  const pctText   = dark ? '#5ed4ff' : '#006782';
+
+  const el = (id) => document.getElementById(id);
+  if (el('hero-liters'))    el('hero-liters').style.color    = main;
+  if (el('hero-unit'))      el('hero-unit').style.color      = sub;
+  if (el('hero-goal-label'))el('hero-goal-label').style.color = muted;
+  if (el('hero-label'))     el('hero-label').style.color     = muted;
+  if (el('hero-pct'))       el('hero-pct').style.color       = pctText;
+  if (el('hero-pct-wrap'))  {
+    el('hero-pct-wrap').style.background   = pctBg;
+    el('hero-pct-wrap').style.borderColor  = pctBorder;
+  }
+}
+
+/* ================================================================
+   CONFETTI & CONGRATS
+================================================================ */
+let goalWasReached = false;
+
+function checkGoalReached(prevTotal, newTotal) {
+  if (!goalWasReached && prevTotal < goal && newTotal >= goal) {
+    goalWasReached = true;
+    setTimeout(showCongrats, 300);
+  }
+  if (newTotal < goal) goalWasReached = false;
+}
+
+function showCongrats() {
+  const modal = document.getElementById('congrats-modal');
+  const card  = document.getElementById('congrats-card');
+  const overlay = document.getElementById('confetti-overlay');
+  document.getElementById('congrats-goal-amount').textContent = (goal/1000).toFixed(1) + 'L';
+
+  // Dark mode card
+  const dark = document.documentElement.classList.contains('dark');
+  card.style.background = dark ? 'rgba(20,28,34,0.96)' : 'rgba(255,255,255,0.95)';
+  card.style.borderColor = dark ? 'rgba(60,80,90,0.6)' : 'rgba(187,200,208,0.5)';
+  card.querySelector('h2').style.color = dark ? '#e2e8ec' : '#191c1e';
+  card.querySelectorAll('p')[0].style.color = dark ? '#8ba4b0' : '#3c494e';
+  card.querySelectorAll('p')[2].style.color = dark ? '#5a7480' : '#6c797f';
+
+  modal.style.display = 'flex';
+  overlay.style.display = 'block';
+  setTimeout(() => { card.style.transform = 'scale(1)'; card.style.opacity = '1'; }, 30);
+  launchConfetti();
+}
+
+function closeCongrats() {
+  const modal = document.getElementById('congrats-modal');
+  const card  = document.getElementById('congrats-card');
+  const overlay = document.getElementById('confetti-overlay');
+  card.style.transform = 'scale(0.85)';
+  card.style.opacity = '0';
+  setTimeout(() => { modal.style.display = 'none'; stopConfetti(); overlay.style.display = 'none'; }, 300);
+}
+
+// --- Confetti engine (canvas-based, no external lib) ---
+let confettiAnimId = null;
+const CONFETTI_COLORS = ['#00ccff','#006782','#5ed4ff','#bbe9ff','#9fc2fe','#3a5f94','#ffffff','#a7c8ff'];
+
+function launchConfetti() {
+  const canvas = document.getElementById('confetti-canvas');
+  canvas.width  = window.innerWidth;
+  canvas.height = window.innerHeight;
+  const ctx = canvas.getContext('2d');
+  const pieces = [];
+
+  for (let i = 0; i < 140; i++) {
+    pieces.push({
+      x: Math.random() * canvas.width,
+      y: -10 - Math.random() * canvas.height * 0.5,
+      w: 7 + Math.random() * 7,
+      h: 4 + Math.random() * 5,
+      color: CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)],
+      rot: Math.random() * Math.PI * 2,
+      rotSpeed: (Math.random() - 0.5) * 0.18,
+      vx: (Math.random() - 0.5) * 3,
+      vy: 2.5 + Math.random() * 4,
+      opacity: 1,
+      shape: Math.random() > 0.55 ? 'rect' : 'circle',
+    });
+  }
+
+  let startTime = null;
+  const DURATION = 4200;
+
+  function draw(ts) {
+    if (!startTime) startTime = ts;
+    const elapsed = ts - startTime;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    pieces.forEach(p => {
+      p.x  += p.vx;
+      p.y  += p.vy;
+      p.rot += p.rotSpeed;
+      p.vy += 0.07; // gravity
+      if (elapsed > DURATION * 0.6) p.opacity = Math.max(0, p.opacity - 0.012);
+
+      ctx.save();
+      ctx.globalAlpha = p.opacity;
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.fillStyle = p.color;
+      if (p.shape === 'circle') {
+        ctx.beginPath();
+        ctx.arc(0, 0, p.w / 2, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      }
+      ctx.restore();
+    });
+
+    if (elapsed < DURATION) {
+      confettiAnimId = requestAnimationFrame(draw);
+    } else {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      confettiAnimId = null;
+    }
+  }
+
+  if (confettiAnimId) cancelAnimationFrame(confettiAnimId);
+  confettiAnimId = requestAnimationFrame(draw);
+
+  // Auto-close after confetti ends
+  setTimeout(() => { if (document.getElementById('congrats-modal').style.display !== 'none') closeCongrats(); }, DURATION + 500);
+}
+
+function stopConfetti() {
+  if (confettiAnimId) { cancelAnimationFrame(confettiAnimId); confettiAnimId = null; }
+  const canvas = document.getElementById('confetti-canvas');
+  canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+}
+
+/* ================================================================
+   THEME
+================================================================ */
+const THEMEKEY = 'hf_theme_v1';
+let currentTheme = localStorage.getItem(THEMEKEY) || 'system';
+
+function applyTheme(theme) {
+  const html = document.documentElement;
+  const isDark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  html.classList.toggle('dark', isDark);
+  document.querySelector('meta[name=theme-color]').setAttribute('content', isDark ? '#0f1316' : '#f7f9fb');
+  updateHeroTextColor();
+}
+
+function setTheme(theme) {
+  currentTheme = theme;
+  localStorage.setItem(THEMEKEY, theme);
+  applyTheme(theme);
+  updateThemeButtons();
+}
+
+function updateThemeButtons() {
+  ['light','dark','system'].forEach(t => {
+    const btn = document.getElementById('theme-' + t);
+    if (btn) btn.classList.toggle('selected', t === currentTheme);
+  });
+}
+
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+  if (currentTheme === 'system') applyTheme('system');
+});
+
+/* ================================================================
+   INIT
+================================================================ */
+loadData();
+goalWasReached = total() >= goal;
+applyTheme(currentTheme);
+updateThemeButtons();
+renderQuickAddGrid();
+renderSlotSettings();
+renderAll();
+updateHeroTextColor();
+const _initPct = total()/goal;
+cupCurrentPct = _initPct;
+cupTargetPct  = _initPct;
+renderCupFill(_initPct);
+animateWave();
+updateClock();
+setInterval(updateClock, 1000);
+if (isCoolingDown()) startCooldownTick();
+else updateCooldownUI();
+handleNFC();
+// Offline detection
+function updateOnlineStatus() {
+  const bar = document.getElementById('offline-bar');
+  if (bar) bar.style.display = navigator.onLine ? 'none' : 'block';
+}
+window.addEventListener('online',  updateOnlineStatus);
+window.addEventListener('offline', updateOnlineStatus);
+updateOnlineStatus();
+</script>
+</script>
+</body>
+</html>
